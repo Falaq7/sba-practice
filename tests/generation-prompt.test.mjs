@@ -27,3 +27,24 @@ test('public and studio generators share the complete import template and compar
 test('without supplied objectives the example does not invent curriculum links',()=>{
  for(const objectives of [undefined,'','   '])assert.deepEqual(template(publicPrompt({...settings,objectives})).questions[0].lo,[]);
 });
+
+test('generated comparison objects import and render in Deep Review', async () => {
+ const {parseBank,validateQuestion}=await import('../dist/public/shared/core.mjs');
+ const {deepReview}=await import('../dist/public/shared/ui.mjs');
+ const example=template(publicPrompt(settings));
+ const concept=example.questions[0].deepReview.keyConcept;
+ assert.deepEqual(Object.keys(concept.comparisonPoints[0]),['label','explanation']);
+
+ for(const comparisonPoints of [
+  [{label:'Even',explanation:'Divisible by two.'}],
+  [{label:'Even',text:'Divisible by two.'}],
+  []
+ ]){
+  concept.comparisonPoints=comparisonPoints;
+  const bank=parseBank(JSON.stringify(example));
+  assert.deepEqual(validateQuestion(bank.questions[0]).errors,[]);
+  if(comparisonPoints.length)assert.match(deepReview(bank.questions[0]),/Divisible by two\./);
+ }
+ concept.comparisonPoints=['Divisible by two.'];
+ assert.match(validateQuestion(parseBank(example).questions[0]).errors.join(' '),/Each comparison/);
+});
